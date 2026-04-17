@@ -18,14 +18,31 @@ This project does not use external security APIs or API keys. It relies only on 
 
 ## Usage
 
+### Setup
+```bash
+python -m venv .venv
+```
+
+Windows PowerShell:
+```bash
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Linux/macOS:
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
 ### CLI
 ```bash
-c:/Users/ASUS/CNS_MP/.venv/Scripts/python.exe main.py example.com
+python main.py example.com
 ```
 
 ### Web UI
 ```bash
-c:/Users/ASUS/CNS_MP/.venv/Scripts/python.exe ui/app.py
+python ui/app.py
 ```
 Then open http://127.0.0.1:5000
 
