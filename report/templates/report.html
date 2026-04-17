@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OSINT Recon Report - {{ domain }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f7fb;
+      color: #1f2937;
+      line-height: 1.4;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    .card {
+      background: #fff;
+      border: 1px solid #d8dee7;
+      border-radius: 10px;
+    }
+    .card-body { padding: 16px; }
+    .shadow-sm { box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
+    .mb-3 { margin-bottom: 1rem; }
+    .pb-4 { padding-bottom: 1.5rem; }
+    .py-4 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .row { display: flex; flex-wrap: wrap; margin: -6px; }
+    .g-3 > * { padding: 6px; }
+    .col-md-3 { width: 25%; }
+    .p-3 { padding: 0.9rem; }
+    .bg-white { background: #fff; }
+    .border { border: 1px solid #d8dee7; }
+    .rounded { border-radius: 8px; }
+    .d-flex { display: flex; }
+    .justify-content-between { justify-content: space-between; }
+    .align-items-center { align-items: center; }
+    .flex-wrap { flex-wrap: wrap; }
+    .gap-2 { gap: 0.5rem; }
+    .text-muted { color: #6b7280; }
+    .small { font-size: 0.85rem; }
+    .text-center { text-align: center; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+    .text-bg-dark { background: #1f2937; color: #fff; }
+    .bg-danger { background: #dc3545; color: #fff; }
+    .bg-success { background: #198754; color: #fff; }
+    .bg-warning { background: #ffc107; color: #1f2937; }
+    .bg-primary { background: #0d6efd; color: #fff; }
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    .table th,
+    .table td {
+      border: 1px solid #d8dee7;
+      padding: 0.45rem;
+      vertical-align: top;
+      word-break: break-word;
+    }
+    .table thead th { background: #f3f6fb; }
+    h2, h4, h6 { margin: 0 0 0.5rem 0; }
+    ol { margin: 0.25rem 0 0 1.2rem; }
+    .score-pill { font-size: 1.1rem; }
+    .badge-CRITICAL { background: #dc3545; }
+    .badge-HIGH { background: #fd7e14; }
+    .badge-MEDIUM { background: #ffc107; color: #222; }
+    .badge-LOW { background: #198754; }
+    .section-title { font-weight: 700; margin-top: 1.25rem; }
+
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body { background: #fff; }
+      .container { max-width: 100%; }
+      .shadow-sm { box-shadow: none !important; }
+      .card {
+        break-inside: avoid-page;
+        page-break-inside: avoid;
+      }
+      tr, td, th {
+        break-inside: avoid-page;
+        page-break-inside: avoid;
+      }
+      .col-md-3 { width: 50%; }
+      a { color: #0d6efd; text-decoration: none; }
+    }
+
+    @media (max-width: 900px) {
+      .col-md-3 { width: 50%; }
+    }
+
+    @media (max-width: 640px) {
+      .col-md-3 { width: 100%; }
+      .table { font-size: 0.84rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="container py-4">
+  <div class="card shadow-sm mb-3">
+    <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h2 class="mb-1">Automated OSINT Reconnaissance Report</h2>
+        <div class="text-muted">Target: {{ domain }} | Scan Date: {{ scan_date }}</div>
+      </div>
+      <span class="badge score-pill text-bg-dark">Threat Score: {{ threat.score }} ({{ threat.label }})</span>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">Executive Summary</h4>
+      <div class="row g-3">
+        <div class="col-md-3"><div class="p-3 bg-white border rounded">Subdomains: <strong>{{ results.subdomain_enum.all_subdomains|length if results.subdomain_enum else 0 }}</strong></div></div>
+        <div class="col-md-3"><div class="p-3 bg-white border rounded">Emails: <strong>{{ results.email_harvester.total_count if results.email_harvester else 0 }}</strong></div></div>
+        <div class="col-md-3"><div class="p-3 bg-white border rounded">Open Ports: <strong>{{ results.port_scanner.open_ports|length if results.port_scanner else 0 }}</strong></div></div>
+        <div class="col-md-3"><div class="p-3 bg-white border rounded">GitHub Secrets: <strong>{{ results.github.total_secrets_found if results.github else 0 }}</strong></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">Top 5 Critical Findings</h4>
+      <ol class="mb-0">
+        {% for item in threat.reasoning[:5] if threat.reasoning %}
+          <li>{{ item }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">Domain Intelligence</h4>
+      <h6>WHOIS</h6>
+      <table class="table table-sm table-bordered">
+        <tr><th>Registrar</th><td>{{ results.whois_dns.whois.registrar if results.whois_dns and results.whois_dns.whois else '' }}</td></tr>
+        <tr><th>Creation Date</th><td>{{ results.whois_dns.whois.creation_date if results.whois_dns and results.whois_dns.whois else '' }}</td></tr>
+        <tr><th>Expiration Date</th><td>{{ results.whois_dns.whois.expiration_date if results.whois_dns and results.whois_dns.whois else '' }}</td></tr>
+        <tr><th>Organization</th><td>{{ results.whois_dns.whois.org if results.whois_dns and results.whois_dns.whois else '' }}</td></tr>
+        <tr><th>Country</th><td>{{ results.whois_dns.whois.country if results.whois_dns and results.whois_dns.whois else '' }}</td></tr>
+      </table>
+
+      <h6>DNS Records</h6>
+      <table class="table table-sm table-striped table-bordered">
+        <thead><tr><th>Type</th><th>Values</th></tr></thead>
+        <tbody>
+          {% if results.whois_dns and results.whois_dns.dns %}
+            {% for rtype, values in results.whois_dns.dns.items() %}
+              <tr><td>{{ rtype }}</td><td>{{ values|join(', ') }}</td></tr>
+            {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+
+      <div class="mb-2">
+        <strong>SPF:</strong>
+        {% if results.whois_dns and results.whois_dns.spf_dmarc and results.whois_dns.spf_dmarc.spf_exists %}
+          <span class="badge bg-success">Present</span>
+        {% else %}
+          <span class="badge bg-danger">Missing</span>
+        {% endif %}
+        &nbsp;
+        <strong>DMARC:</strong>
+        {% if results.whois_dns and results.whois_dns.spf_dmarc and results.whois_dns.spf_dmarc.dmarc_exists %}
+          <span class="badge bg-success">Present</span>
+        {% else %}
+          <span class="badge bg-danger">Missing</span>
+        {% endif %}
+      </div>
+      <div class="small text-muted">
+        DNS Risk Score: {{ results.whois_dns.dns_security.score if results.whois_dns and results.whois_dns.dns_security else 0 }}
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">Subdomains</h4>
+      <table class="table table-bordered table-sm">
+        <thead><tr><th>Subdomain</th><th>Status</th><th>Alive</th><th>Resp. Time (ms)</th><th>Risk</th></tr></thead>
+        <tbody>
+          {% for host in results.subdomain_enum.ranked_subdomains if results.subdomain_enum %}
+            <tr>
+              <td>{{ host.subdomain }}</td>
+              <td>{{ host.status_code or 'N/A' }}</td>
+              <td>{{ 'Yes' if host.alive else 'No' }}</td>
+              <td>{{ host.response_time_ms if host.response_time_ms else 'N/A' }}</td>
+              <td><span class="badge badge-{{ host.risk_level }}">{{ host.risk_level }} ({{ host.risk_score }})</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">Email & Credential Simulation</h4>
+      <table class="table table-sm table-bordered">
+        <thead><tr><th>Email</th><th>Simulated Breaches</th><th>Severity</th><th>Reasoning</th></tr></thead>
+        <tbody>
+          {% for email, details in results.credential_check.items() if results.credential_check %}
+            <tr>
+              <td>{{ email }}</td>
+              <td>{{ details.simulated_breaches|length }}</td>
+              <td><span class="badge badge-{{ details.severity }}">{{ details.severity }}</span></td>
+              <td>{{ details.reasoning|join('; ') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">Network Exposure</h4>
+      <table class="table table-sm table-bordered">
+        <thead><tr><th>Port</th><th>Service</th><th>Risk Level</th><th>Banner</th></tr></thead>
+        <tbody>
+          {% for risk in results.port_scanner.dangerous_ports if results.port_scanner %}
+            <tr>
+              <td>{{ risk.port }}</td>
+              <td>{{ risk.service }}</td>
+              <td><span class="badge bg-warning text-dark">HIGH</span></td>
+              <td>
+                {% for svc in results.port_scanner.services if results.port_scanner.services %}
+                  {% if svc.port == risk.port %}
+                    {{ svc.banner if svc.banner else 'N/A' }}
+                  {% endif %}
+                {% endfor %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">Threat Score Breakdown</h4>
+      <canvas id="breakdownChart" height="120"></canvas>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">GitHub Intelligence</h4>
+      {% if results.github and results.github.total_secrets_found > 0 %}
+        <table class="table table-sm table-bordered">
+          <thead><tr><th>Repository</th><th>File Path</th><th>Link</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for item in results.github.exposed_secrets %}
+              <tr>
+                <td>{{ item.repo_name }}</td>
+                <td>{{ item.file_path }}</td>
+                <td><a href="{{ item.html_url }}" target="_blank">View</a></td>
+                <td><span class="badge bg-danger">EXPOSED</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="alert alert-success mb-0">No GitHub exposure found</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <h4 class="section-title">Recommendations</h4>
+      <ol>
+        {% for rec in threat.recommendations %}
+          <li><span class="badge bg-primary">Priority</span> {{ rec }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+
+  <footer class="text-center text-muted small pb-4">
+    For authorized security testing only. This analysis is based on publicly available data and simulated intelligence models.
+  </footer>
+</div>
+
+<script>
+const ctx = document.getElementById('breakdownChart');
+new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: ['DNS', 'Subdomain', 'Email', 'Credential', 'Network', 'GitHub'],
+    datasets: [{
+      label: 'Score Contribution',
+      data: [
+        {{ threat.breakdown.dns_risk if threat.breakdown else 0 }},
+        {{ threat.breakdown.subdomain_risk if threat.breakdown else 0 }},
+        {{ threat.breakdown.email_exposure if threat.breakdown else 0 }},
+        {{ threat.breakdown.credential_risk if threat.breakdown else 0 }},
+        {{ threat.breakdown.network_exposure if threat.breakdown else 0 }},
+        {{ threat.breakdown.github_risk if threat.breakdown else 0 }}
+      ],
+      backgroundColor: ['#0d6efd', '#6610f2', '#20c997', '#ffc107', '#dc3545', '#198754']
+    }]
+  },
+  options: {
+    responsive: true,
+    scales: { y: { beginAtZero: true, max: 100 } }
+  }
+});
+</script>
+</body>
+</html>

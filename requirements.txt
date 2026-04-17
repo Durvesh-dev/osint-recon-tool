@@ -1,0 +1,14 @@
+requests
+python-whois
+dnspython
+ipwhois
+beautifulsoup4
+lxml
+flask
+flask-socketio
+jinja2
+weasyprint
+fpdf2
+concurrent-log-handler
+colorama
+tqdm
